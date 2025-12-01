@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Guia de Entrega Victa — Versão para PDF + QR</title>
+
+  <!-- Tailwind CDN (rápido para protótipo) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- lucide icons via CDN (usamos svg simples abaixo; manter para compatibilidade) -->
+  <script src="https://unpkg.com/lucide@0.244.0/dist/lucide.min.js"></script>
+
+  <!-- html2pdf (html -> pdf) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.9.3/html2pdf.bundle.min.js"></script>
+
+  <!-- qrcodejs (gera QR client-side) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <style>
+    /* Pequeno ajuste para impressão do PDF (remove background gradients para melhor PDF) */
+    @media print {
+      .no-print { display: none !important; }
+      .print-bg { background: white !important; box-shadow: none !important; }
+    }
+
+    /* ajuste de SVG e ícones */
+    .icon-box { width: 48px; height: 48px; display:flex; align-items:center; justify-content:center; border-radius:12px; }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 via-green-50 to-emerald-50 min-h-screen">
+
+  <!-- Top bar -->
+  <header class="bg-gradient-to-r from-blue-600 to-green-500 text-white py-4 px-4 shadow-lg sticky top-0 z-50 no-print">
+    <div class="max-w-6xl mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-4">
+        <div class="bg-white text-blue-600 px-4 py-2 rounded-full font-bold text-lg">VICTA</div>
+        <div class="hidden md:block">
+          <h1 class="text-xl font-bold">Guia de Entrega</h1>
+          <p class="text-sm opacity-90">Tudo que você precisa saber</p>
+        </div>
+      </div>
+      <div class="text-right">
+        <p class="text-sm opacity-90">Guia interativo — gere o PDF abaixo</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto p-4 md:p-8">
+    <div class="grid md:grid-cols-4 gap-6">
+      <!-- NAV -->
+      <aside class="md:col-span-1">
+        <div class="bg-white rounded-2xl shadow-lg p-4 sticky top-24">
+          <h3 class="font-bold text-gray-800 mb-4 px-2">Navegação</h3>
+          <nav id="nav" class="space-y-2"></nav>
+
+          <div class="mt-4 space-y-2 no-print">
+            <button id="btnPrev" class="w-full px-4 py-2 rounded-full border hover:shadow-sm">Anterior</button>
+            <button id="btnNext" class="w-full px-4 py-2 rounded-full bg-gradient-to-r from-blue-600 to-green-500 text-white hover:shadow-lg">Próximo</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- CONTENT -->
+      <section class="md:col-span-3">
+        <div id="guideWrapper" class="bg-white/90 backdrop-blur rounded-3xl shadow-xl p-6 md:p-10 print-bg">
+          <!-- Este container será capturado para o PDF -->
+          <div id="guideContent">
+            <!-- O conteúdo é renderizado dinamicamente via JS (segue estrutura do seu React) -->
+          </div>
+        </div>
+
+        <!-- Ações: gerar pdf, baixar, QR -->
+        <div class="flex flex-col md:flex-row gap-4 justify-between items-center mt-6">
+          <div class="flex gap-3 items-center">
+            <button id="generatePdfBtn" class="px-5 py-3 rounded-full bg-gradient-to-r from-blue-600 to-green-500 text-white font-semibold">Gerar PDF</button>
+            <a id="downloadPdfLink" class="px-5 py-3 rounded-full bg-white text-gray-800 border hidden" download="Guia-Victa.pdf">Baixar PDF</a>
+            <button id="openPdfNewTab" class="px-5 py-3 rounded-full border hidden">Abrir PDF</button>
+          </div>
+
+          <div class="flex items-center gap-4">
+            <div>
+              <div class="text-sm text-gray-600 mb-1">QR Code para baixar</div>
+              <div id="qrcode" class="bg-white p-3 rounded-lg"></div>
+            </div>
+
+            <div class="text-sm text-gray-600">
+              <div class="font-semibold">Instruções</div>
+              <div>1) Clique em <strong>Gerar PDF</strong><br>2) Escaneie o QR com o celular ou baixe</div>
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <footer class="bg-gray-800 text-white py-6 mt-12">
+    <div class="max-w-6xl mx-auto px-4 text-center">
+      <p class="text-sm opacity-75">© 2024 Victa Incorporadora - Todos os direitos reservados</p>
+    </div>
+  </footer>
+
+  <!-- SCRIPT: dados + render + pdf + qr -->
+  <script>
+    // --- Dados das seções (baseado no seu componente React) ---
+    const sections = [
+      { id: 'welcome', title: 'Bem-vindo', content: welcomeContent() },
+      { id: 'journey', title: 'Sua Jornada', content: journeyContent() },
+      { id: 'inspection', title: 'Vistoria', content: inspectionContent() },
+      { id: 'agi', title: 'AGI', content: agiContent() },
+      { id: 'keys', title: 'Entrega de Chaves', content: keysContent() },
+      { id: 'moving', title: 'Mudança', content: movingContent() },
+      { id: 'utilities', title: 'Ligações', content: utilitiesContent() },
+      { id: 'costs', title: 'Custos', content: costsContent() },
+      { id: 'condo', title: 'Condomínio', content: condoContent() },
+      { id: 'warranty', title: 'Garantia', content: warrantyContent() },
+      { id: 'contact', title: 'Contato', content: contactContent() }
+    ];
+
+    let currentIndex = 0;
+    const navEl = document.getElementById('nav');
+    const guideContent = document.getElementById('guideContent');
+
+    // Render nav and content
+    function renderNav() {
+      navEl.innerHTML = '';
+      sections.forEach((s, i) => {
+        const btn = document.createElement('button');
+        btn.className = `w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all ${i === currentIndex ? 'bg-gradient-to-r from-blue-600 to-green-500 text-white shadow-md' : 'hover:bg-gray-100 text-gray-700'}`;
+        btn.innerHTML = `<svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2"></path></svg><span class="text-sm font-semibold">${s.title}</span>`;
+        btn.onclick = () => { currentIndex = i; renderAll(); };
+        navEl.appendChild(btn);
+      });
+    }
+
+    function renderAll() {
+      renderNav();
+      renderContent();
+      document.getElementById('btnPrev').disabled = currentIndex === 0;
+      document.getElementById('btnNext').disabled = currentIndex === sections.length - 1;
+    }
+
+    function renderContent() {
+      guideContent.innerHTML = '';
+      const sec = sections[currentIndex];
+      const header = document.createElement('div');
+      header.className = 'text-center mb-6';
+      header.innerHTML = `<h2 class="text-3xl font-bold text-gray-800 mb-2">${sec.title}</h2>`;
+      guideContent.appendChild(header);
+
+      // append the main html
+      const contentWrapper = document.createElement('div');
+      contentWrapper.innerHTML = sec.content;
+      guideContent.appendChild(contentWrapper);
+    }
+
+    // Prev / Next buttons
+    document.getElementById('btnPrev').addEventListener('click', () => {
+      if (currentIndex > 0) { currentIndex--; renderAll(); }
+    });
+    document.getElementById('btnNext').addEventListener('click', () => {
+      if (currentIndex < sections.length - 1) { currentIndex++; renderAll(); }
+    });
+
+    // ---------- PDF + QR logic ----------
+    const generatePdfBtn = document.getElementById('generatePdfBtn');
+    const downloadPdfLink = document.getElementById('downloadPdfLink');
+    const openPdfNewTab = document.getElementById('openPdfNewTab');
+    const qrcodeContainer = document.getElementById('qrcode');
+    let currentBlobUrl = null;
+
+    generatePdfBtn.addEventListener('click', async () => {
+      generatePdfBtn.disabled = true;
+      generatePdfBtn.textContent = 'Gerando PDF...';
+
+      // Opcões html2pdf
+      const element = document.getElementById('guideWrapper');
+
+      const opt = {
+        margin:       [10, 10, 10, 10],
+        filename:     'Guia-Victa.pdf',
+        image:        { type: 'jpeg', quality: 0.98 },
+        html2canvas:  { scale: 2, useCORS: true },
+        jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      };
+
+      try {
+        // Para obter o PDF (jsPDF object) usamos toPdf().get('pdf')
+        const worker = html2pdf().set(opt).from(element).toPdf();
+        const pdfGet = worker.get('pdf').then((pdf) => {
+          // pdf é o jsPDF instance
+          const pdfBlob = pdf.output('blob');
+
+          // liberar velho blob se existir
+          if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
+          currentBlobUrl = URL.createObjectURL(pdfBlob);
+
+          // configurar link de download
+          downloadPdfLink.href = currentBlobUrl;
+          downloadPdfLink.classList.remove('hidden');
+
+          // abrir em nova aba
+          openPdfNewTab.onclick = () => window.open(currentBlobUrl, '_blank');
+          openPdfNewTab.classList.remove('hidden');
+
+          // gerar QR com qrcodejs
+          qrcodeContainer.innerHTML = ''; // limpa
+          new QRCode(qrcodeContainer, {
+            text: currentBlobUrl,
+            width: 160,
+            height: 160,
+            colorDark : "#000000",
+            colorLight : "#ffffff",
+            correctLevel : QRCode.CorrectLevel.H
+          });
+
+          // também salva automaticamente (opcional) — aqui não disparamos save para deixar controle ao usuário
+          generatePdfBtn.textContent = 'PDF Gerado';
+        });
+
+        // finalize o processo (executa render)
+        await worker;
+      } catch (err) {
+        console.error('Erro ao gerar PDF:', err);
+        alert('Erro ao gerar PDF. Veja console para mais detalhes.');
+        generatePdfBtn.textContent = 'Gerar PDF';
+      } finally {
+        generatePdfBtn.disabled = false;
+      }
+    });
+
+    // ---------- Conteúdo das seções (strings HTML geradas em funções para clareza) ----------
+    function welcomeContent(){
+      return `
+      <div class="space-y-6">
+        <div class="text-center">
+          <div class="inline-block bg-gradient-to-br from-blue-100 to-green-100 p-6 rounded-full mb-4">
+            <svg class="w-28 h-28 mx-auto" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="60" y="80" width="80" height="90" fill="url(#gw)"/>
+              <rect x="60" y="50" width="80" height="40" fill="url(#gw)"/>
+              <path d="M60 50 L100 20 L140 50" fill="#2563eb"/>
+              <rect x="80" y="120" width="15" height="25" fill="white" opacity="0.8"/>
+              <rect x="105" y="120" width="15" height="25" fill="white" opacity="0.8"/>
+              <rect x="85" y="145" width="30" height="25" fill="#22c55e" rx="2"/>
+              <defs>
+                <linearGradient id="gw" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#2563eb"/>
+                  <stop offset="100%" stop-color="#22c55e"/>
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+          <h2 class="text-4xl font-bold text-gray-800 mb-2">Parabéns!</h2>
+          <p class="text-lg text-gray-600 max-w-2xl mx-auto">Você está prestes a realizar o sonho da casa própria. Este guia contém todas as informações importantes para você receber seu imóvel Victa.</p>
+        </div>
+
+        <div class="bg-gradient-to-br from-blue-600 to-green-500 text-white p-6 rounded-3xl">
+          <h3 class="text-2xl font-bold mb-3">O que você vai encontrar neste guia:</h3>
+          <ul class="grid md:grid-cols-2 gap-2 list-disc list-inside">
+            <li>Como funciona a vistoria</li>
+            <li>Assembleia Geral (AGI)</li>
+            <li>Processo de entrega das chaves</li>
+            <li>Como fazer a mudança</li>
+            <li>Ligação de água, luz e gás</li>
+            <li>Taxas e custos mensais</li>
+            <li>Regras do condomínio</li>
+            <li>Garantia e assistência técnica</li>
+          </ul>
+        </div>
+      </div>`;
+    }
+
+    function journeyContent(){
+      return `
+      <div class="space-y-6">
+        <div>
+          <h3 class="text-xl font-bold mb-2">Sua Jornada até as Chaves</h3>
+          <div class="space-y-4">
+            ${[
+              { num: '1', title: 'Compra', desc: 'Contrato assinado e pagamentos iniciados', status: 'complete' },
+              { num: '2', title: 'Construção', desc: 'Acompanhamento da obra pelo app', status: 'complete' },
+              { num: '3', title: 'Vistoria', desc: 'Primeira visita ao seu apartamento', status: 'current' },
+              { num: '4', title: 'AGI', desc: 'Assembleia de instalação do condomínio', status: 'pending' },
+              { num: '5', title: 'Entrega das Chaves', desc: 'Recebimento oficial do imóvel', status: 'pending' }
+            ].map(step => `
+              <div class="flex items-start gap-4 p-4 rounded-xl border-2 ${ step.status === 'current' ? 'border-blue-500 bg-blue-50' : step.status === 'complete' ? 'border-green-500 bg-green-50' : 'border-gray-300 bg-gray-50' }">
+                <div class="w-12 h-12 rounded-full flex items-center justify-center text-xl font-bold ${ step.status === 'current' ? 'bg-gradient-to-br from-blue-600 to-green-500 text-white' : step.status === 'complete' ? 'bg-green-600 text-white' : 'bg-gray-300 text-gray-600' }">
+                  ${ step.status === 'complete' ? '✓' : step.num }
+                </div>
+                <div>
+                  <h4 class="font-bold">${step.title}</h4>
+                  <p class="text-sm text-gray-700">${step.desc}</p>
+                  ${ step.status === 'current' ? '<div class="mt-2 text-sm font-semibold text-blue-700">← Você está aqui</div>' : '' }
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function inspectionContent(){
+      return `
+      <div class="space-y-4">
+        <div class="bg-white p-4 rounded-xl border-2">
+          <h4 class="font-bold mb-2">O que é a Vistoria?</h4>
+          <p>A vistoria é sua primeira visita oficial ao apartamento. É o momento de verificar se tudo está conforme o Memorial Descritivo do contrato.</p>
+        </div>
+
+        <div class="grid md:grid-cols-2 gap-4">
+          <div class="bg-white p-4 rounded-xl border-2">
+            <h5 class="font-semibold mb-1">Duração</h5>
+            <p class="text-sm text-gray-700">Cerca de 1 hora</p>
+          </div>
+          <div class="bg-white p-4 rounded-xl border-2">
+            <h5 class="font-semibold mb-1">Acompanhantes</h5>
+            <p class="text-sm text-gray-700">Você + 1 pessoa</p>
+          </div>
+        </div>
+
+        <div class="border-l-4 border-blue-500 bg-blue-50 p-4 rounded-r-xl">
+          <h4 class="font-bold mb-2">O que verificar na vistoria</h4>
+          <ul class="list-disc list-inside text-gray-700">
+            <li>Portas, janelas e fechaduras</li>
+            <li>Pintura e acabamentos</li>
+            <li>Pisos e revestimentos</li>
+            <li>Pontos elétricos e interruptores</li>
+            <li>Pontos hidráulicos (torneiras, válvulas)</li>
+          </ul>
+        </div>
+
+        <div class="border-l-4 border-amber-500 bg-amber-50 p-4 rounded-r-xl">
+          <h4 class="font-bold mb-2">Importante!</h4>
+          <p>Após aprovação da vistoria, sua unidade será LACRADA e só será liberada na entrega de chaves.</p>
+        </div>
+      </div>`;
+    }
+
+    function agiContent(){
+      return `
+      <div class="space-y-4">
+        <div class="bg-white p-4 rounded-xl border-2">
+          <h4 class="font-bold mb-2">Assembleia Geral de Instalação (AGI)</h4>
+          <p>A AGI é a primeira reunião oficial do condomínio. É realizada de forma ONLINE e marca o momento em que o empreendimento passa oficialmente para os moradores.</p>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl border-2">
+          <h5 class="font-bold mb-2">O que é definido na AGI:</h5>
+          <ul class="list-disc list-inside">
+            <li>Síndico</li>
+            <li>Subsíndico</li>
+            <li>Conselho Fiscal</li>
+            <li>Administradora</li>
+          </ul>
+        </div>
+
+        <div class="border-l-4 border-amber-500 bg-amber-50 p-4 rounded-r-xl">
+          <h4 class="font-bold mb-2">A partir da AGI começam os custos</h4>
+          <p>Após a realização da AGI, mesmo antes da mudança, você passa a pagar:</p>
+          <ul class="list-disc list-inside">
+            <li>Taxa de condomínio mensal</li>
+            <li>IPTU (Imposto Predial)</li>
+          </ul>
+        </div>
+      </div>`;
+    }
+
+    function keysContent(){
+      return `
+      <div class="space-y-4">
+        <div class="bg-white p-4 rounded-xl border-2">
+          <h4 class="font-bold mb-2">Recebimento das Chaves</h4>
+          <p>Após a realização da AGI, você receberá um e-mail com a data agendada para retirar suas chaves.</p>
+        </div>
+
+        <div class="border-l-4 border-red-500 bg-red-50 p-4 rounded-r-xl">
+          <h4 class="font-bold mb-2">Requisitos para retirar as chaves</h4>
+          <p>Você só poderá retirar as chaves se estiver sem pendências:</p>
+          <ul class="list-disc list-inside">
+            <li>Financiamento assinado com o banco OU unidade 100% quitada</li>
+            <li>Documentação regularizada</li>
+            <li>Vistoria realizada e aprovada</li>
+            <li>Pagamentos em dia</li>
+          </ul>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl border-2">
+          <h4 class="font-bold mb-2">Como agendar</h4>
+          <p>Acesse o app Victa e vá até a seção de agendamento. Você receberá data, horário e local para buscar suas chaves.</p>
+        </div>
+      </div>`;
+    }
+
+    function movingContent(){
+      return `
+      <div class="space-y-4">
+        <div class="border-l-4 border-amber-500 bg-amber-50 p-4 rounded-r-xl">
+          <h4 class="font-bold mb-2">Quando posso me mudar?</h4>
+          <p>Você só pode se mudar ou começar reformas APÓS assinar o termo de recebimento do imóvel na entrega de chaves.</p>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl border-2">
+          <h4 class="font-bold mb-2">Organizando a mudança</h4>
+          <ul class="list-disc list-inside">
+            <li>Entre em contato com o síndico ANTES de agendar</li>
+            <li>O síndico organiza o cronograma de mudanças</li>
+            <li>Respeite os horários permitidos</li>
+            <li>Contrate empresa de mudança com seguro</li>
+          </ul>
+        </div>
+      </div>`;
+    }
+
+    function utilitiesContent(){
+      return `
+      <div class="space-y-4">
+        <div class="bg-white p-4 rounded-xl border-2">
+          <h4 class="font-bold mb-2">Energia Elétrica</h4>
+          <p>Você precisa solicitar a ligação diretamente à concessionária de energia.</p>
+          <h5 class="font-semibold mt-2">Documentos necessários:</h5>
+          <ul class="list-disc list-inside">
+            <li>RG e CPF</li>
+            <li>Comprovante de propriedade</li>
+            <li>Comprovante de endereço</li>
+          </ul>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl border-2">
+          <h4 class="font-bold mb-2">Água e Esgoto</h4>
+          <p>A água já está instalada e funcionando. ✓ Não é necessário solicitar ligação</p>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl border-2">
+          <h4 class="font-bold mb-2">Gás (GLP)</h4>
+          <p>O gás disponível é o GLP (botijão).</p>
+          <ul class="list-disc list-inside">
+            <li>Adquirir o kit gás em lojas especializadas</li>
+            <li>Contratar distribuidora de gás</li>
+          </ul>
+        </div>
+      </div>`;
+    }
+
+    function costsContent(){
+      return `
+      <div class="space-y-4">
+        <div class="border-l-4 border-amber-500 bg-amber-50 p-4 rounded-r-xl">
+          <h4 class="font-bold mb-2">Custos mensais a partir da AGI</h4>
+          <p>Após a AGI, você passa a ter custos mensais, MESMO QUE AINDA NÃO TENHA SE MUDADO.</p>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl border-2">
+          <h4 class="font-bold mb-2">Taxa de Condomínio</h4>
+          <p>Valor mensal que mantém o condomínio funcionando.</p>
+          <ul class="list-disc list-inside">
+            <li>Limpeza e conservação</li>
+            <li>Segurança</li>
+            <li>Manutenção</li>
+            <li>Administração</li>
+          </ul>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl border-2">
+          <h4 class="font-bold mb-2">IPTU</h4>
+          <p>Imposto municipal cobrado pela Prefeitura. Começa após a AGI; pode ser pago à vista ou parcelado.</p>
+        </div>
+      </div>`;
+    }
+
+    function condoContent(){
+      return `
+      <div class="space-y-4">
+        <div class="bg-white p-4 rounded-xl border-2">
+          <h4 class="font-bold mb-2">Convenção e Regimento Interno</h4>
+          <p>São documentos que estabelecem as regras de convivência do condomínio.</p>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl border-2">
+          <h4 class="font-bold mb-2">Regras comuns</h4>
+          <div>
+            <h5 class="font-semibold">Horário de Silêncio</h5>
+            <p class="text-sm text-gray-700">Normalmente das 22h às 8h</p>
+          </div>
+          <div class="mt-2">
+            <h5 class="font-semibold">Animais de Estimação</h5>
+            <p class="text-sm text-gray-700">Verificar regras específicas</p>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function warrantyContent(){
+      return `
+      <div class="space-y-4">
+        <div class="bg-white p-4 rounded-xl border-2">
+          <h4 class="font-bold mb-2">Garantia Legal e Contratual</h4>
+          <ul class="list-disc list-inside">
+            <li>5 anos: Vícios de estrutura</li>
+            <li>3 anos: Vícios de construção</li>
+            <li>90 dias: Vícios aparentes</li>
+          </ul>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl border-2">
+          <h4 class="font-bold mb-2">Assistência Técnica</h4>
+          <p>Se identificar problemas dentro do prazo de garantia:</p>
+          <ul class="list-disc list-inside">
+            <li>Entre em contato pelo app Victa ou WhatsApp</li>
+            <li>Descreva o problema com detalhes</li>
+            <li>Envie fotos se possível</li>
+          </ul>
+        </div>
+      </div>`;
+    }
+
+    function contactContent(){
+      return `
+      <div class="space-y-4 text-center">
+        <div class="bg-gradient-to-br from-blue-600 to-green-500 text-white p-6 rounded-3xl">
+          <h2 class="text-2xl font-bold mb-2">Fale Conosco</h2>
+          <p class="mb-3">Estamos aqui para ajudar você!</p>
+          <a href="https://wa.me/5585351235120" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-3 bg-green-500 hover:bg-green-600 text-white px-6 py-3 rounded-full font-bold">WhatsApp (85) 3512-3512</a>
+        </div>
+
+        <div class="bg-gradient-to-br from-blue-600 to-green-500 text-white p-6 rounded-3xl">
+          <h3 class="text-xl font-bold mb-2">Baixe Esta Cartilha</h3>
+          <p class="mb-3">Clique em gerar PDF para criar o arquivo e escaneie o QR Code.</p>
+          <div class="mt-3 inline-block bg-white p-4 rounded-2xl">
+            <div class="text-center text-gray-600">
+              <div class="text-4xl mb-2">📱</div>
+              <p class="text-sm font-semibold">Gere seu PDF e escaneie o QR</p>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    // Inicializar
+    renderAll();
+  </script>
+</body>
+</html>
